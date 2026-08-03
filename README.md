@@ -18,10 +18,198 @@ An Authentication and authorization service with email/password login, Google lo
 - Email verification through Gmail SMTP
 - Google OpenID Connect login
 - JWT access tokens
-- Rotating refresh tokens stored as hashes in DynamoDB Local
+- Rotating refresh tokens stored in DynamoDB Local
 - TOTP two-factor authentication with QR-code setup
 - USER and ADMIN route protection
 - Swagger UI
+
+## Architecture
+
+### System overview
+
+```mermaid
+flowchart LR
+    Client[Browser or API Client]:::client --> API[Spring Boot Auth Service]:::service
+    API --> Postgres[PostgreSQL]:::database
+    API --> Redis[Redis]:::cache
+    API --> Dynamo[DynamoDB]:::database
+    API --> Gmail[Gmail SMTP]:::external
+    API <--> Google[Google OIDC]:::external
+
+    classDef client fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef service fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef database fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef cache fill:#FFE4E6,stroke:#E11D48,color:#881337
+    classDef external fill:#F3E8FF,stroke:#9333EA,color:#581C87
+```
+
+The service keeps user identities in PostgreSQL, temporary verification state in Redis, and refresh tokens in DynamoDB Local. Gmail and Google OIDC are external integrations.
+
+### Local signup and email verification
+
+```mermaid
+flowchart LR
+    Client[API Client]:::client --> Controller[Auth Controller]:::controller
+    Controller --> Service[Auth Service]:::service
+    Service --> Users[User Repository]:::repository
+    Users --> Postgres[(PostgreSQL)]:::database
+    Service --> Redis[(Redis verification token)]:::cache
+    Service --> Mail[JavaMailSender]:::service
+    Mail --> Gmail[Gmail SMTP]:::external
+
+    classDef client fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef controller fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
+    classDef service fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef repository fill:#FCE7F3,stroke:#DB2777,color:#831843
+    classDef database fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef cache fill:#FFE4E6,stroke:#E11D48,color:#881337
+    classDef external fill:#F3E8FF,stroke:#9333EA,color:#581C87
+```
+
+### Token validation and protected APIs
+
+```mermaid
+flowchart LR
+    Client[API Client]:::client --> Filter[JWT Authentication Filter]:::security
+    Filter --> JWT[JWT Service]:::service
+    JWT --> Protected[Protected Controller]:::controller
+    Protected --> Users[User Repository]:::repository
+    Users --> Postgres[(PostgreSQL)]:::database
+    Refresh[Refresh Token Service]:::service --> Dynamo[(DynamoDB)]:::database
+
+    classDef client fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef security fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
+    classDef controller fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
+    classDef service fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef repository fill:#FCE7F3,stroke:#DB2777,color:#831843
+    classDef database fill:#FEF3C7,stroke:#D97706,color:#78350F
+```
+
+The access-token role controls `/api/me` and `/api/admin/**`. Refresh tokens are random values stored in DynamoDB with active and expiry fields.
+
+### Google login
+
+```mermaid
+flowchart LR
+    Browser[Browser]:::client --> Spring[Spring Security OAuth2 Client]:::security
+    Spring <--> Google[Google OIDC]:::external
+    Spring --> Handler[OAuth Login Success Handler]:::controller
+    Handler --> Auth[Auth Service]:::service
+    Auth --> Users[(PostgreSQL users)]:::database
+    Auth --> Refresh[(DynamoDB)]:::database
+
+    classDef client fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef security fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
+    classDef controller fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
+    classDef service fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef database fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef external fill:#F3E8FF,stroke:#9333EA,color:#581C87
+```
+
+### TOTP setup and login
+
+```mermaid
+flowchart LR
+    Client[API Client]:::client --> TwoFactor[Two Factor Service]:::service
+    TwoFactor --> QR[QR-code response]:::response
+    QR --> App[Authenticator App]:::external
+    App --> Code[Six-digit TOTP code]:::client
+    Code --> TwoFactor
+    TwoFactor --> Users[(PostgreSQL user settings)]:::database
+
+    classDef client fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef service fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef response fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
+    classDef database fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef external fill:#F3E8FF,stroke:#9333EA,color:#581C87
+```
+
+## Request sequences
+
+### Signup and email verification
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as API Client
+    participant AC as Auth Controller
+    participant AS as Auth Service
+    participant PG as PostgreSQL
+    participant R as Redis
+    participant G as Gmail SMTP
+
+    C->>AC: POST /api/auth/signup
+    AC->>AS: signup(request)
+    AS->>PG: Save unverified user
+    AS->>R: Save hashed verification token with TTL
+    AS->>G: Send verification link
+    AS-->>C: 201 Created
+    C->>AC: GET /api/auth/verify-email?token=...
+    AC->>AS: verifyEmail(token)
+    AS->>R: Read and delete token
+    AS->>PG: Mark email verified
+    AS-->>C: 200 OK
+```
+
+### Password login and refresh-token rotation
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as API Client
+    participant AS as Auth Service
+    participant PG as PostgreSQL
+    participant D as DynamoDB
+
+    C->>AS: POST /api/auth/login
+    AS->>PG: Load user and verify BCrypt hash
+    AS->>D: Store refresh token
+    AS-->>C: Access token and refresh token
+    C->>AS: POST /api/auth/refresh
+    AS->>D: Mark current refresh token inactive
+    AS->>D: Store replacement token hash
+    AS-->>C: Replacement token pair
+```
+
+### Google OpenID Connect login
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant S as Spring Security
+    participant G as Google OIDC
+    participant A as Auth Service
+    participant P as PostgreSQL
+    participant D as DynamoDB
+
+    B->>S: GET /oauth2/authorization/google
+    S->>G: Redirect to Google consent
+    G-->>S: Authorization code callback
+    S->>G: Exchange code for OIDC identity
+    S->>A: Handle verified Google profile
+    A->>P: Find or create user
+    A->>D: Store refresh token
+    A-->>B: JSON token response
+```
+
+### TOTP-protected login
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as API Client
+    participant AS as Auth Service
+    participant TF as Two Factor Service
+    participant D as DynamoDB
+
+    C->>AS: POST /api/auth/login
+    AS-->>C: Pending two-factor token
+    C->>TF: POST /api/auth/2fa/login with TOTP code
+    TF->>TF: Verify current code against stored secret
+    TF->>D: Store refresh token
+    TF-->>C: Access token and refresh token
+```
 
 ## Data storage
 
@@ -29,7 +217,7 @@ An Authentication and authorization service with email/password login, Google lo
 | --- | --- |
 | PostgreSQL | User profiles, roles, provider details, and TOTP settings |
 | Redis | Email-verification tokens with a 24-hour expiry |
-| DynamoDB Local | Refresh-token hashes, active state, and expiry timestamps |
+| DynamoDB Local | Refresh tokens, active state, and expiry timestamps |
 
 ## API overview
 

@@ -3,8 +3,6 @@ package com.alekhya.auth.token;
 import com.alekhya.auth.common.UnauthorizedException;
 import com.alekhya.auth.user.User;
 import com.alekhya.auth.user.UserRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -38,7 +36,7 @@ public class RefreshTokenService {
         Instant now = Instant.now();
         Instant expiry = now.plus(7, ChronoUnit.DAYS);
         Map<String, AttributeValue> item = Map.of(
-                "tokenHash", string(hash(refreshToken)),
+                "refreshToken", string(refreshToken),
                 "userId", string(user.getId().toString()),
                 "createdAt", string(now.toString()),
                 "expiresAt", number(expiry.getEpochSecond()),
@@ -48,13 +46,12 @@ public class RefreshTokenService {
     }
 
     public TokenResponse rotate(String refreshToken) {
-        String tokenHash = hash(refreshToken);
         try {
             dynamoDbClient.updateItem(UpdateItemRequest.builder()
                     .tableName(TABLE_NAME)
-                    .key(Map.of("tokenHash", string(tokenHash)))
+                    .key(Map.of("refreshToken", string(refreshToken)))
                     .updateExpression("SET active = :false")
-                    .conditionExpression("attribute_exists(tokenHash) AND active = :true AND expiresAt > :now")
+                    .conditionExpression("attribute_exists(refreshToken) AND active = :true AND expiresAt > :now")
                     .expressionAttributeValues(Map.of(
                             ":true", AttributeValue.builder().bool(true).build(),
                             ":false", AttributeValue.builder().bool(false).build(),
@@ -64,7 +61,7 @@ public class RefreshTokenService {
             throw new UnauthorizedException("Refresh token is invalid, expired, or already used");
         }
 
-        String userId = getUserId(tokenHash);
+        String userId = getUserId(refreshToken);
         User user = userRepository.findById(UUID.fromString(userId))
                 .orElseThrow(() -> new UnauthorizedException("User no longer exists"));
         return createTokenPair(user);
@@ -74,9 +71,9 @@ public class RefreshTokenService {
         try {
             dynamoDbClient.updateItem(UpdateItemRequest.builder()
                     .tableName(TABLE_NAME)
-                    .key(Map.of("tokenHash", string(hash(refreshToken))))
+                    .key(Map.of("refreshToken", string(refreshToken)))
                     .updateExpression("SET active = :false")
-                    .conditionExpression("attribute_exists(tokenHash) AND active = :true")
+                    .conditionExpression("attribute_exists(refreshToken) AND active = :true")
                     .expressionAttributeValues(Map.of(
                             ":true", AttributeValue.builder().bool(true).build(),
                             ":false", AttributeValue.builder().bool(false).build()))
@@ -86,9 +83,9 @@ public class RefreshTokenService {
         }
     }
 
-    private String getUserId(String tokenHash) {
+    private String getUserId(String refreshToken) {
         return dynamoDbClient.getItem(request -> request.tableName(TABLE_NAME)
-                        .key(Map.of("tokenHash", string(tokenHash))))
+                        .key(Map.of("refreshToken", string(refreshToken))))
                 .item().get("userId").s();
     }
 
@@ -96,15 +93,6 @@ public class RefreshTokenService {
         byte[] bytes = new byte[32];
         secureRandom.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private String hash(String value) {
-        try {
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(
-                    MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception exception) {
-            throw new IllegalStateException("Could not hash refresh token", exception);
-        }
     }
 
     private AttributeValue string(String value) { return AttributeValue.builder().s(value).build(); }
