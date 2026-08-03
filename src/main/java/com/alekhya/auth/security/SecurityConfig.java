@@ -42,7 +42,7 @@ public class SecurityConfig {
                         .authenticationEntryPoint((request, response, exception) -> writeError(response, objectMapper,
                                 HttpServletResponse.SC_UNAUTHORIZED, "Authentication is required"))
                         .accessDeniedHandler((request, response, exception) -> writeError(response, objectMapper,
-                                HttpServletResponse.SC_FORBIDDEN, "You do not have permission for this request")))
+                                HttpServletResponse.SC_FORBIDDEN, "Permission denied")))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

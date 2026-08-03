@@ -28,13 +28,13 @@ public class AuthController {
     public ResponseEntity<MessageResponse> signup(@Valid @RequestBody SignupRequest request) {
         authService.signup(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new MessageResponse("Account created. Check your email for the verification link."));
+                .body(new MessageResponse("Account created. Verification link sent."));
     }
 
     @GetMapping("/verify-email")
     public MessageResponse verifyEmail(@RequestParam String token) {
         authService.verifyEmail(token);
-        return new MessageResponse("Email verified. You can now log in.");
+        return new MessageResponse("Email verification completed.");
     }
 
     @PostMapping("/login")

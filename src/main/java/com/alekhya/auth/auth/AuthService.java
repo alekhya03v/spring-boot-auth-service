@@ -84,7 +84,7 @@ public class AuthService {
             throw new UnauthorizedException("Invalid email or password");
         }
         if (!user.isEmailVerified()) {
-            throw new UnauthorizedException("Please verify your email before logging in");
+            throw new UnauthorizedException("Email verification is required before login");
         }
         if (user.isTwoFactorEnabled()) {
             return new LoginResponse(null, null, true, jwtService.createPendingTwoFactorToken(user.getId()));
@@ -127,8 +127,8 @@ public class AuthService {
         redisTemplate.opsForValue().set(verificationKey(token), user.getId().toString(), Duration.ofHours(24));
         SimpleMailMessage message = new SimpleMailMessage();
         message.setTo(user.getEmail());
-        message.setSubject("Verify your account");
-        message.setText("Open this link to verify your account:\n" + baseUrl + "/api/auth/verify-email?token=" + token);
+        message.setSubject("Account email verification");
+        message.setText("Verification link:\n" + baseUrl + "/api/auth/verify-email?token=" + token);
         mailSender.send(message);
     }
 
