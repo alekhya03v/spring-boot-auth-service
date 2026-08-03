@@ -1,0 +1,16 @@
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255),
+    role VARCHAR(20) NOT NULL,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    provider VARCHAR(20) NOT NULL,
+    google_subject VARCHAR(255) UNIQUE,
+    totp_secret VARCHAR(255),
+    two_factor_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT valid_role CHECK (role IN ('USER', 'ADMIN')),
+    CONSTRAINT valid_provider CHECK (provider IN ('LOCAL', 'GOOGLE'))
+);
