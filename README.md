@@ -256,6 +256,14 @@ chmod +x gradlew
 
 The API listens on `http://localhost:8080`. PostgreSQL, Redis, and DynamoDB Local listen on ports `5432`, `6379`, and `8000`.
 
+## Tests
+
+```bash
+./gradlew test
+```
+
+The unit tests cover signup, login, TOTP login state, JWT claims, and bearer-token role extraction. JaCoCo writes an HTML report to `build/reports/jacoco/test/html/index.html`. GitHub Actions runs the same command on pushes and pull requests.
+
 ## API documentation
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
