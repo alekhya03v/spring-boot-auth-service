@@ -247,6 +247,9 @@ openssl rand -base64 32
 Add the generated value to `JWT_SECRET` in `.env`. Add the Gmail address and app password to `MAIL_USERNAME` and `MAIL_PASSWORD`.
 
 ```bash
+sdk list java
+sdk install java 21.0.12-amzn
+
 docker compose up -d
 docker compose ps
 docker compose logs dynamodb-init
