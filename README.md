@@ -360,4 +360,4 @@ docker compose up -d
 
 ## Scope
 
-This version demonstrates the core login and authorization flows locally. Scoped API tokens, permission caching, AWS KMS, managed DynamoDB, rate limiting, audit logs, CI, monitoring, and deployment are planned extensions.
+This version demonstrates the core login and authorization flows locally. Scoped API tokens, permission caching, AWS KMS, managed DynamoDB, rate limiting, audit logs, monitoring, and deployment are planned extensions.
