@@ -2,6 +2,7 @@ package com.alekhya.auth.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -104,6 +106,45 @@ class AuthServiceTest {
         assertThat(response.pendingTwoFactorToken()).isEqualTo("pending-token");
         assertThat(response.accessToken()).isNull();
         verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void googleLoginReturnsTokensWhenTwoFactorAuthenticationIsDisabled() {
+        User user = verifiedUser();
+        OidcUser googleUser = googleUser();
+        when(userRepository.findByGoogleSubject("google-subject")).thenReturn(Optional.of(user));
+        when(refreshTokenService.createTokenPair(user)).thenReturn(new TokenResponse("access", "refresh"));
+
+        LoginResponse response = authService.completeGoogleLogin(googleUser);
+
+        assertThat(response.accessToken()).isEqualTo("access");
+        assertThat(response.refreshToken()).isEqualTo("refresh");
+        assertThat(response.requiresTwoFactor()).isFalse();
+    }
+
+    @Test
+    void googleLoginReturnsAPendingTokenWhenTwoFactorAuthenticationIsEnabled() {
+        User user = verifiedUser();
+        user.setTwoFactorEnabled(true);
+        OidcUser googleUser = googleUser();
+        when(userRepository.findByGoogleSubject("google-subject")).thenReturn(Optional.of(user));
+        when(jwtService.createPendingTwoFactorToken(user.getId())).thenReturn("pending-token");
+
+        LoginResponse response = authService.completeGoogleLogin(googleUser);
+
+        assertThat(response.requiresTwoFactor()).isTrue();
+        assertThat(response.pendingTwoFactorToken()).isEqualTo("pending-token");
+        assertThat(response.accessToken()).isNull();
+        assertThat(response.refreshToken()).isNull();
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    private OidcUser googleUser() {
+        OidcUser googleUser = mock(OidcUser.class);
+        when(googleUser.getClaim("email_verified")).thenReturn(true);
+        when(googleUser.getEmail()).thenReturn("alice@example.com");
+        when(googleUser.getSubject()).thenReturn("google-subject");
+        return googleUser;
     }
 
     private User verifiedUser() {

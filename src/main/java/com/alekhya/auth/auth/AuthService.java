@@ -86,10 +86,7 @@ public class AuthService {
         if (!user.isEmailVerified()) {
             throw new UnauthorizedException("Email verification is required before login");
         }
-        if (user.isTwoFactorEnabled()) {
-            return new LoginResponse(null, null, true, jwtService.createPendingTwoFactorToken(user.getId()));
-        }
-        return tokenResponse(refreshTokenService.createTokenPair(user));
+        return completeFirstFactor(user);
     }
 
     public LoginResponse completeGoogleLogin(OidcUser oidcUser) {
@@ -101,6 +98,13 @@ public class AuthService {
 
         String subject = oidcUser.getSubject();
         User user = userRepository.findByGoogleSubject(subject).orElseGet(() -> findOrCreateGoogleUser(oidcUser));
+        return completeFirstFactor(user);
+    }
+
+    private LoginResponse completeFirstFactor(User user) {
+        if (user.isTwoFactorEnabled()) {
+            return new LoginResponse(null, null, true, jwtService.createPendingTwoFactorToken(user.getId()));
+        }
         return tokenResponse(refreshTokenService.createTokenPair(user));
     }
 

@@ -37,7 +37,7 @@ server:
 
 app:
   base-url: ${APP_BASE_URL:http://localhost:8080}
-  jwt-secret: ${JWT_SECRET:YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU2Nzg5YWJjZGVmZ2hpamts}
+  jwt-secret: ${JWT_SECRET}
   dynamodb:
     endpoint: ${DYNAMODB_ENDPOINT:http://localhost:8000}
     region: ${DYNAMODB_REGION:us-east-1}

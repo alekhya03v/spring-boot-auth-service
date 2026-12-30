@@ -244,7 +244,7 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Add the generated value to `JWT_SECRET` in `.env`. Add the Gmail address and app password to `MAIL_USERNAME` and `MAIL_PASSWORD`.
+Add the generated value to `JWT_SECRET` in `.env`. The service will not start without it. Add the Gmail address and app password to `MAIL_USERNAME` and `MAIL_PASSWORD`.
 
 ```bash
 sdk list java
@@ -315,7 +315,7 @@ curl -X POST http://localhost:8080/api/auth/2fa/verify-setup \
   -d '{"code":"123456"}'
 ```
 
-The setup response contains a QR-code data URI for an authenticator app. TOTP-enabled accounts receive a pending token at password login and complete the session through `/api/auth/2fa/login`.
+The setup response contains a QR-code data URI for an authenticator app. TOTP-enabled accounts receive a pending token at password or Google login and complete the session through `/api/auth/2fa/login`.
 
 ## RBAC check
 
@@ -349,7 +349,7 @@ USER tokens receive `403 Forbidden` from `/api/admin/users`.
 6. Add the client ID and client secret to `.env`.
 7. For Codespaces, expose port `8080` publicly and set `APP_BASE_URL` to the forwarded HTTPS URL.
 
-Google login starts at `http://localhost:8080/oauth2/authorization/google`. The callback returns the token response as JSON.
+Google login starts at `http://localhost:8080/oauth2/authorization/google`. The callback returns the token response as JSON, or a pending two-factor token when TOTP is enabled.
 
 ## Reset local data
 
