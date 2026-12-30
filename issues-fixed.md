@@ -7,7 +7,7 @@ The code in `AuthService.java` and the configuration in `application.yml` are **
 The problem is in your **`.env` file**:
 
 ```
-MAIL_USERNAME=rahul.vanchanagiri@gmail.com
+MAIL_USERNAME=alekhya03v@gmail.com
 MAIL_PASSWORD=
 ```
 
